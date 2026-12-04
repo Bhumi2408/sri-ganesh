@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, Send, CheckCircle2, MessageCircle } from "lucide-react";
+import { X, Check, Send, Loader2 } from "lucide-react";
 import { Logo } from "./ui";
-import { sendEnquiry, PRODUCT_OPTIONS, WHATSAPP_URL } from "./EnquiryForm";
+import { useEnquirySubmit, Honeypot, FormError, PRODUCT_OPTIONS } from "./EnquiryForm";
 
 const OPEN_EVENT = "sgp:open-quote";
 const SEEN_KEY = "sgp-quote-popup-seen";
@@ -22,23 +22,20 @@ const field =
 
 export default function QuotePopup() {
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState(false);
+  const { onSubmit, sending, error } = useEnquirySubmit("Get a Quote popup", () => setOpen(false));
   const firstField = useRef(null);
   const pathname = usePathname() || "/";
 
   // open on demand from any "Get a Quote" button
   useEffect(() => {
-    const show = () => {
-      setSent(false);
-      setOpen(true);
-    };
+    const show = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
 
   // auto-open once per browser session — never on the contact page, which already has the form
   useEffect(() => {
-    if (pathname.startsWith("/contact")) return;
+    if (pathname.startsWith("/contact") || pathname.startsWith("/thank-you")) return;
     let seen = false;
     try {
       seen = sessionStorage.getItem(SEEN_KEY) === "1";
@@ -120,63 +117,42 @@ export default function QuotePopup() {
 
             {/* ---------- form ---------- */}
             <div className="overflow-y-auto p-6 sm:p-9">
-              {sent ? (
-                <div className="flex min-h-[380px] flex-col items-center justify-center text-center">
-                  <CheckCircle2 className="h-14 w-14 text-[#4caf27]" />
-                  <h3 className="mt-4 font-display text-2xl font-semibold text-slate-900">Thank you!</h3>
-                  <p className="mt-2 max-w-xs text-sm text-slate-500">
-                    Your email app should have opened with the enquiry ready to send. Prefer chatting? Reach us on WhatsApp.
-                  </p>
-                  <a
-                    href={WHATSAPP_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#25d366] px-6 py-3 text-sm font-semibold text-white"
-                  >
-                    <MessageCircle className="h-4 w-4" /> WhatsApp us
-                  </a>
-                </div>
-              ) : (
-                <>
-                  <h2 id="quote-title" className="pr-10 font-display text-2xl font-semibold text-[#0b1530] sm:text-3xl">
-                    Request a Quote
-                  </h2>
-                  <p className="mt-1.5 text-sm text-slate-500">Share your requirement — our team will get back to you shortly.</p>
+                <h2 id="quote-title" className="pr-10 font-display text-2xl font-semibold text-[#0b1530] sm:text-3xl">
+                  Request a Quote
+                </h2>
+                <p className="mt-1.5 text-sm text-slate-500">Share your requirement — our team will get back to you shortly.</p>
 
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      sendEnquiry(e.currentTarget);
-                      setSent(true);
-                    }}
-                    className="mt-6 grid gap-3.5 sm:grid-cols-2"
-                  >
-                    <input ref={firstField} required name="name" autoComplete="name" placeholder="Full name *" aria-label="Full name" className={field} />
-                    <input required name="phone" type="tel" autoComplete="tel" placeholder="Phone number *" aria-label="Phone number" className={field} />
-                    <input name="email" type="email" autoComplete="email" placeholder="Email address" aria-label="Email address" className={`${field} sm:col-span-2`} />
-                    <select name="product" defaultValue="" required aria-label="Product" className={`${field} sm:col-span-2`}>
-                      <option value="" disabled>
-                        Select product *
-                      </option>
-                      {PRODUCT_OPTIONS.map((o) => (
-                        <option key={o}>{o}</option>
-                      ))}
-                    </select>
-                    <textarea
-                      required
-                      name="message"
-                      rows={3}
-                      placeholder="Grade, colour, quantity or any specification *"
-                      aria-label="Requirement"
-                      className={`${field} resize-none sm:col-span-2`}
-                    />
-                    <button className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#0b1f4d] py-3.5 font-semibold text-white shadow-lg shadow-[#0b1f4d]/25 transition hover:bg-[#123a8f] sm:col-span-2">
-                      Get a Quote <Send className="h-4 w-4" />
-                    </button>
-                    <p className="text-center text-xs text-slate-400 sm:col-span-2">We only use your details to reply to this enquiry.</p>
-                  </form>
-                </>
-              )}
+                <form onSubmit={onSubmit} className="mt-6 grid gap-3.5 sm:grid-cols-2">
+                  <Honeypot />
+                  <input ref={firstField} required name="name" autoComplete="name" placeholder="Full name *" aria-label="Full name" className={field} />
+                  <input required name="phone" type="tel" autoComplete="tel" placeholder="Phone number *" aria-label="Phone number" className={field} />
+                  <input name="email" type="email" autoComplete="email" placeholder="Email address" aria-label="Email address" className={`${field} sm:col-span-2`} />
+                  <select name="product" defaultValue="" required aria-label="Product" className={`${field} sm:col-span-2`}>
+                    <option value="" disabled>
+                      Select product *
+                    </option>
+                    {PRODUCT_OPTIONS.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                  <textarea
+                    required
+                    name="message"
+                    rows={3}
+                    placeholder="Grade, colour, quantity or any specification *"
+                    aria-label="Requirement"
+                    className={`${field} resize-none sm:col-span-2`}
+                  />
+                  <FormError error={error} className="sm:col-span-2" />
+                  <button disabled={sending} className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#0b1f4d] py-3.5 font-semibold text-white shadow-lg shadow-[#0b1f4d]/25 transition hover:bg-[#123a8f] disabled:cursor-wait disabled:opacity-70 sm:col-span-2">
+                    {sending ? (
+                      <>Sending… <Loader2 className="h-4 w-4 animate-spin" /></>
+                    ) : (
+                      <>Get a Quote <Send className="h-4 w-4" /></>
+                    )}
+                  </button>
+                  <p className="text-center text-xs text-slate-400 sm:col-span-2">We only use your details to reply to this enquiry.</p>
+                </form>
             </div>
           </motion.div>
         </motion.div>
